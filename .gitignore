@@ -1,0 +1,39 @@
+# Build outputs
+bin/
+obj/
+**/bin/
+**/obj/
+publish/
+artifacts/
+
+# Local SDK/runtime cache
+.dotnet-sdk/
+
+# Installer generated payload and binaries
+SAJGSidebar.exe
+installer_build/Payload/
+installer_build/PayloadStaging/
+installer_build/bin/
+installer_build/obj/
+
+# User-local app data and browser/session profiles
+AppData/
+WebView2Profile/
+User Data/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Logs and temp files
+*.log
+*.tmp
+*.temp
+*.bak
+*.cache
+
+# OS/editor files
+.vs/
+.vscode/
+Thumbs.db
+Desktop.ini

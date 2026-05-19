@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <AssemblyName>SAJGSidebar</AssemblyName>
+    <RootNamespace>SAJGSidebarInstaller</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>..\src\SAJGSideBar\Assets\JG_sidebar_logo.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Payload\SAJGSidebarPayload.zip" LogicalName="SAJGSidebarPayload.zip" />
+    <EmbeddedResource Include="Payload\MicrosoftEdgeWebview2Setup.exe" LogicalName="MicrosoftEdgeWebview2Setup.exe" />
+  </ItemGroup>
+</Project>
