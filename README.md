@@ -23,6 +23,12 @@ It includes everything needed to run it, including the .NET Desktop Runtime. It 
 - Mobile site mode by default, with desktop mode toggle.
 - Installer includes the .NET Desktop Runtime and checks/install Microsoft Edge WebView2 Runtime if needed.
 
+## Gallery
+
+![YouTube running in SA JG-SideBar mobile mode](docs/images/youtube-mobile-sidebar.png)
+
+![DeepL running in SA JG-SideBar with split layout](docs/images/deepl-split-sidebar.png)
+
 ## Requirements
 
 - Windows 10 or Windows 11.
