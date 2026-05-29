@@ -4,7 +4,7 @@
 
 Build a Windows-only standalone sidebar application named **SA JG-SideBar**. The app must clone the essential behavior of the discontinued Microsoft Edge standalone sidebar while remaining independent from Microsoft Edge windows. Use **C#**, **WPF**, **.NET 8 for Windows**, and **Microsoft WebView2**. The app is a borderless, topmost, right-edge sidebar composed of a persistent vertical bookmark rail on the far right and an expandable WebView2 browser panel to its left. The rail stays attached to the selected monitor edge. Screen-space reservation is hybrid: the app first attempts native Windows AppBar registration through `SHAppBarMessage`, and when that fails on a secondary monitor it applies a reversible per-monitor `SPI_SETWORKAREA` fallback so Chromium/Electron/Codex, Edge, Chrome, Explorer, Word, Notepad, and other maximized windows all calculate their maximized size against the same reduced work area used by Windows taskbars. A maximized-window guard then performs a light `ShowWindow(SW_MAXIMIZE)` refresh for Chromium-class windows if they were already maximized before the work-area change, and uses region clipping only as a last visual fallback. The app never reads or writes desktop icon positions. The browser panel can auto-hide, resize from its left edge, split available monitor space with other windows, and switch between monitors.
 
-The top toolbar contains, from left to right in the centered group: Back, Forward, Mobile/Desktop toggle, Split, Open New Website, Auto-hide, Switch Monitor, and Save Bookmark. A small Info button is aligned left and a Close button is aligned right. The bookmark rail shows only icons, no text. Clicking a bookmark opens or reveals its associated cached WebView. Right-click removes a bookmark. Long-press and drag reorders bookmarks. Triple-click resets a bookmark to its original URL. The `+` button opens a URL prompt for a temporary page; the bookmark button saves the active page permanently, including its current favicon. Saved bookmarks are capped at 30 and persist in JSON. Web sessions, cookies, storage, passwords/autofill preferences, and last visited bookmark URLs persist under `%AppData%\SA JG-SideBar`. The application uses a dedicated WebView2 user data folder, disables WebView2 tracking prevention to reduce login breakage for embedded web apps, and migrates legacy profile data from older app names. The executable and WPF window use the bundled `JG_sidebar_logo.ico` icon.
+The top toolbar contains two left-aligned controls, Fix and Split, followed by a centered toolbar group containing Back, Forward, Mobile/Desktop toggle, Refresh, Open New Website, Open in Browser, Switch Monitor, Save Bookmark, Info, and Close. The bookmark rail shows only icons, no text. Clicking a bookmark opens or reveals its associated cached WebView. Right-click removes a bookmark. Long-press and drag reorders bookmarks. Triple-click resets a bookmark to its original URL. The `+` button opens a URL prompt for a temporary page; the bookmark button saves the active page permanently, including its current favicon. Saved bookmarks are capped at 30 and persist in JSON. Web sessions, cookies, storage, passwords/autofill preferences, and last visited bookmark URLs persist under `%AppData%\SA JG-SideBar`. The application uses a dedicated WebView2 user data folder, disables WebView2 tracking prevention to reduce login breakage for embedded web apps, and migrates legacy profile data from older app names. The executable and WPF window use the bundled `JG_sidebar_logo.ico` icon.
 
 ## Language, Frameworks, Libraries, and Dependencies
 
@@ -143,16 +143,18 @@ The top toolbar contains, from left to right in the centered group: Back, Forwar
 
 ### Top Toolbar Buttons
 
-- **Info:** left-aligned grey relief button. Tooltip lists hidden actions.
+- **Fix:** left-aligned pin button that toggles browser panel auto-hide/fixed behavior.
+- **Split:** left-aligned button that toggles monitor layout splitting for eligible windows.
 - **Back:** navigates backward in the current WebView history.
 - **Forward:** navigates forward in the current WebView history.
 - **Mobile/Desktop:** toggles the active browser between mobile and desktop user agents and reloads the URL through mobile/desktop URL normalization.
-- **Split:** toggles monitor layout splitting for eligible windows.
+- **Refresh:** reloads the active WebView.
 - **Open New Website:** opens the URL prompt and loads a temporary WebView.
-- **Auto-hide:** toggles browser panel auto-hide.
+- **Open in Browser:** opens the active page URL in the default external browser.
 - **Switch Monitor:** moves the sidebar to the next available monitor.
 - **Save Bookmark:** saves the active page as a permanent bookmark.
-- **Close:** right-aligned grey relief button that closes the application.
+- **Info:** grey relief button. Tooltip lists hidden actions.
+- **Close:** grey relief button that closes the application.
 
 ### Bookmark Rules
 
@@ -175,6 +177,7 @@ The top toolbar contains, from left to right in the centered group: Back, Forwar
 - DevTools and default context menus remain enabled.
 - Each bookmark has its own cached `WebView2` instance while the app is running.
 - WebView visibility is toggled instead of recreating controls when switching bookmarks.
+- `NewWindowRequested` is handled so popup/new-window navigation stays inside the active sidebar WebView.
 
 ### URL and Mobile Mode Rules
 

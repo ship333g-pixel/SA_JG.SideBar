@@ -187,6 +187,14 @@ public partial class MainWindow : Window
         browser.CoreWebView2.Profile.IsPasswordAutosaveEnabled = true;
         browser.CoreWebView2.Profile.PreferredTrackingPreventionLevel = CoreWebView2TrackingPreventionLevel.None;
         ApplyUserAgent(browser);
+        browser.CoreWebView2.NewWindowRequested += (_, args) =>
+        {
+            args.Handled = true;
+            if (!string.IsNullOrWhiteSpace(args.Uri))
+            {
+                browser.CoreWebView2.Navigate(args.Uri);
+            }
+        };
         browser.CoreWebView2.DocumentTitleChanged += (_, _) =>
         {
             if (browser == _currentBrowser)
@@ -484,6 +492,11 @@ public partial class MainWindow : Window
         {
             _currentBrowser.CoreWebView2.GoForward();
         }
+    }
+
+    private void RefreshButton_Click(object sender, RoutedEventArgs e)
+    {
+        _currentBrowser?.CoreWebView2?.Reload();
     }
 
     private async void MobileMode_Changed(object sender, RoutedEventArgs e)
