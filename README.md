@@ -2,7 +2,7 @@
 
 This is my first project: a standalone sidebar for Windows 10/11, inspired by the discontinued Microsoft Edge Sidebar.
 
-It includes everything needed to run it, including the .NET Desktop Runtime. It features a useful toolbar with Fix/auto-hide, split/auto-align, Refresh, Open in browser, Switch monitor, mobile/desktop browsing mode, bookmark saving, and other sidebar-focused controls. Ever since the Edge sidebar was withdrawn, I wanted to make my own version because I found it very useful; objectively, I think this sidebar surpasses it. I have not found any bug as of now.
+It includes everything needed to run it, including the .NET Desktop Runtime. It features a useful toolbar with Fix/auto-hide, split/auto-align, Refresh, Open in browser, Switch monitor, mobile/desktop browsing mode, bookmark saving, and other sidebar-focused controls. Ever since the Edge sidebar was withdrawn, I wanted to make my own version, given that I found it very useful; objectively, I think this sidebar surpasses it. I have not found any bugs as of now.
 
 ## Features
 
