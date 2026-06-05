@@ -47,6 +47,7 @@ public partial class MainWindow : Window
     private CoreWebView2Environment? _webViewEnvironment;
     private IntPtr _hwnd;
     private IntPtr _railAppBarHwnd;
+    private IntPtr _lastExternalForegroundWindow;
     private HwndSource? _railAppBarSource;
     private WebView2? _currentBrowser;
     private WebView2? _scratchBrowser;
@@ -657,9 +658,10 @@ public partial class MainWindow : Window
 
     private void ActivatePinnedMode()
     {
+        var foregroundWindow = GetExternalForegroundWindowCandidate();
         MarkPointerActivity();
         ExpandSidebar();
-        DockOtherWindows();
+        DockOtherWindows(foregroundWindow);
     }
 
     private void DeactivatePinnedMode()
@@ -795,6 +797,11 @@ public partial class MainWindow : Window
             && (idObject != ObjIdWindow || idChild != ChildIdSelf))
         {
             return;
+        }
+
+        if (eventType == EventSystemForeground && IsExternalForegroundCandidate(hwnd))
+        {
+            _lastExternalForegroundWindow = hwnd;
         }
 
         RequestRailGuard();
@@ -1277,7 +1284,7 @@ public partial class MainWindow : Window
         return builder.Uri;
     }
 
-    private void DockOtherWindows()
+    private void DockOtherWindows(IntPtr foregroundWindowToRestore = default)
     {
         var monitor = GetTargetMonitorSnapshot();
         var (scaleX, _) = GetMonitorDipScale(monitor.Handle);
@@ -1289,7 +1296,13 @@ public partial class MainWindow : Window
             monitor.Work.Left,
             monitor.Work.Top,
             monitor.Work.Right,
-            monitor.Work.Bottom);
+            monitor.Work.Bottom,
+            foregroundWindowToRestore);
+
+        if (foregroundWindowToRestore != IntPtr.Zero)
+        {
+            RestoreExternalForegroundWindowSequence(foregroundWindowToRestore, monitor.Handle);
+        }
     }
 
     private void DockOtherWindows(int sidebarLeft, IntPtr monitorHandle, NativeRect monitorWork)
@@ -1302,6 +1315,96 @@ public partial class MainWindow : Window
             monitorWork.Top,
             monitorWork.Right,
             monitorWork.Bottom);
+    }
+
+    private bool IsExternalForegroundCandidate(IntPtr hwnd)
+    {
+        return hwnd != IntPtr.Zero
+               && hwnd != _hwnd
+               && hwnd != _railAppBarHwnd
+               && IsWindow(hwnd)
+               && IsWindowVisible(hwnd)
+               && !IsIconic(hwnd);
+    }
+
+    private IntPtr GetExternalForegroundWindowCandidate()
+    {
+        var foregroundWindow = GetForegroundWindow();
+        return IsExternalForegroundCandidate(foregroundWindow)
+            ? foregroundWindow
+            : _lastExternalForegroundWindow;
+    }
+
+    private void RestoreExternalForegroundWindowSequence(IntPtr hwnd, IntPtr monitorHandle)
+    {
+        RestoreExternalForegroundWindow(hwnd, monitorHandle);
+        Dispatcher.BeginInvoke(
+            () => RestoreExternalForegroundWindow(hwnd, monitorHandle),
+            DispatcherPriority.ApplicationIdle);
+
+        var attempts = 0;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(90) };
+        timer.Tick += (_, _) =>
+        {
+            attempts++;
+            RestoreExternalForegroundWindow(hwnd, monitorHandle);
+
+            if (attempts >= 4)
+            {
+                timer.Stop();
+            }
+        };
+        timer.Start();
+    }
+
+    private void RestoreExternalForegroundWindow(IntPtr hwnd, IntPtr monitorHandle)
+    {
+        if (!IsExternalForegroundCandidate(hwnd))
+        {
+            return;
+        }
+
+        if (monitorHandle != IntPtr.Zero
+            && MonitorFromWindow(hwnd, MonitorDefaultToNearest) != monitorHandle)
+        {
+            return;
+        }
+
+        var foregroundThread = GetWindowThreadProcessId(GetForegroundWindow(), out _);
+        var targetThread = GetWindowThreadProcessId(hwnd, out _);
+        var currentThread = GetCurrentThreadId();
+        var attachedForeground = false;
+        var attachedTarget = false;
+
+        try
+        {
+            if (foregroundThread != 0 && foregroundThread != currentThread)
+            {
+                attachedForeground = AttachThreadInput(currentThread, foregroundThread, true);
+            }
+
+            if (targetThread != 0 && targetThread != currentThread)
+            {
+                attachedTarget = AttachThreadInput(currentThread, targetThread, true);
+            }
+
+            BringWindowToTop(hwnd);
+            SetWindowPos(hwnd, HwndTopMost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpShowWindow);
+            SetWindowPos(hwnd, HwndNoTopMost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpShowWindow);
+            SetForegroundWindow(hwnd);
+        }
+        finally
+        {
+            if (attachedTarget)
+            {
+                AttachThreadInput(currentThread, targetThread, false);
+            }
+
+            if (attachedForeground)
+            {
+                AttachThreadInput(currentThread, foregroundThread, false);
+            }
+        }
     }
 
     private void UpdateAutoHideState()
@@ -1630,6 +1733,12 @@ public partial class MainWindow : Window
     private const uint EventObjectLocationChange = 0x800B;
     private const int ObjIdWindow = 0;
     private const int ChildIdSelf = 0;
+    private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoMove = 0x0002;
+    private const uint SwpNoActivate = 0x0010;
+    private const uint SwpShowWindow = 0x0040;
+    private static readonly IntPtr HwndTopMost = new(-1);
+    private static readonly IntPtr HwndNoTopMost = new(-2);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
@@ -1667,6 +1776,36 @@ public partial class MainWindow : Window
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool MoveWindow(IntPtr hWnd, int x, int y, int nWidth, int nHeight, bool repaint);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+
+    [DllImport("user32.dll")]
+    private static extern bool BringWindowToTop(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern IntPtr SetWinEventHook(

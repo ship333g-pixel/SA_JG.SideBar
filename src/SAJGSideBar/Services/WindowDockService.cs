@@ -5,10 +5,12 @@ namespace SAJGSideBar.Services;
 
 public sealed class WindowDockService
 {
+    private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoMove = 0x0002;
     private const uint SwpNoZOrder = 0x0004;
     private const uint SwpNoActivate = 0x0010;
     private const uint SwpShowWindow = 0x0040;
-    private const int SwRestore = 9;
+    private const int SwShowNoActivate = 4;
     private const int ShowMaximized = 3;
     private const int MonitorDefaultToNearest = 2;
     private const int GwlStyle = -16;
@@ -23,8 +25,11 @@ public sealed class WindowDockService
         int monitorLeft,
         int monitorTop,
         int monitorRight,
-        int monitorBottom)
+        int monitorBottom,
+        IntPtr foregroundWindowToKeep = default)
     {
+        var didDockForegroundWindow = false;
+
         EnumWindows((hwnd, _) =>
         {
             if (!CanResizeWindow(hwnd, sidebarHwnd))
@@ -60,10 +65,11 @@ public sealed class WindowDockService
                 _originalWindows.Add(hwnd, snapshot);
             }
 
+            var isForegroundWindow = foregroundWindowToKeep != IntPtr.Zero && hwnd == foregroundWindowToKeep;
             var wasMaximized = snapshot.Placement.ShowCmd == ShowMaximized || IsZoomed(hwnd);
-            if (wasMaximized || IsZoomed(hwnd))
+            if (wasMaximized || IsZoomed(hwnd) || isForegroundWindow)
             {
-                ShowWindow(hwnd, SwRestore);
+                ShowWindow(hwnd, SwShowNoActivate);
             }
 
             var left = wasMaximized ? monitorLeft : Math.Max(snapshot.Bounds.Left, monitorLeft);
@@ -76,6 +82,12 @@ public sealed class WindowDockService
 
             var adjustedWidth = Math.Max(240, sidebarLeft - left);
             var adjustedHeight = Math.Max(200, bottom - top);
+            var setWindowFlags = SwpNoActivate | SwpShowWindow;
+            if (!isForegroundWindow)
+            {
+                setWindowFlags |= SwpNoZOrder;
+            }
+
             SetWindowPos(
                 hwnd,
                 IntPtr.Zero,
@@ -83,10 +95,27 @@ public sealed class WindowDockService
                 top,
                 adjustedWidth,
                 adjustedHeight,
-                SwpNoZOrder | SwpNoActivate | SwpShowWindow);
+                setWindowFlags);
+
+            if (isForegroundWindow)
+            {
+                didDockForegroundWindow = true;
+            }
 
             return true;
         }, IntPtr.Zero);
+
+        if (didDockForegroundWindow && IsWindow(foregroundWindowToKeep))
+        {
+            SetWindowPos(
+                foregroundWindowToKeep,
+                IntPtr.Zero,
+                0,
+                0,
+                0,
+                0,
+                SwpNoMove | SwpNoSize | SwpNoActivate | SwpShowWindow);
+        }
     }
 
     public void RestoreWindows()
